@@ -273,7 +273,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         if is_proxied:
             return self._handle_egonet_proxy(method, capture_path)
 
-        if method == "Login.Login":
+        if method in ("Login.Login", "LoginService.Login"):
             return self._handle_egonet_login(payload, capture_path)
 
         result = self.app.dispatcher.dispatch(method, payload)
@@ -289,6 +289,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._send_bytes(
                 result,
                 content_type="text/html",
+                # content_type="application/egonet-stream",
                 extra_headers=extra_headers,
             )
             self.app.capture_response(
