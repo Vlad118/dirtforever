@@ -188,6 +188,7 @@ class RpcDispatcher:
         self._clubs_snapshot_ts: float = 0.0
         self._handlers: Dict[str, Handler] = {
             "Login.GetCurrentVersion": self._get_current_version,
+            "LoginService.GetCurrentVersion": self._get_current_version,
             "Login.Login": self._login,
             "Login.Tick": self._tick,
             "DataMining.DataEvent": self._accepted,
@@ -454,7 +455,8 @@ class RpcDispatcher:
     def _get_current_version(self, params: Dict[str, Any]) -> Dict[str, Any]:
         return {
             "ok": True,
-            "Version": 1309032,
+            # "Version": 1309032,
+            "Version": "1.2.3",
         }
 
     def _create_account(self, params: Dict[str, Any]) -> Dict[str, Any]:
