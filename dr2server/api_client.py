@@ -134,7 +134,8 @@ def _default_tracks_for_location(location_id: int) -> List[int]:
 class DirtForeverClient:
     """Thin HTTP client for the dirtforever.net game API."""
 
-    def __init__(self, base_url: str = "https://dirtforever.net", api_token: Optional[str] = None) -> None:
+    # TODO: changed URL for local dev
+    def __init__(self, base_url: str = "http://127.0.0.1:5050", api_token: Optional[str] = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_token = api_token
 
