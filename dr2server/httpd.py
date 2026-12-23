@@ -163,10 +163,77 @@ class RequestHandler(BaseHTTPRequestHandler):
             return self._send_json({"ok": True, "status": "healthy", "capture_file": str(capture_path)})
         self._send_json({"ok": False, "error": "not found", "capture_file": str(capture_path)}, status=HTTPStatus.NOT_FOUND)
 
+    def _read_request_body(self) -> bytes:
+        transfer_encoding = self.headers.get("Transfer-Encoding")
+        content_length = self.headers.get("Content-Length")
+
+        if transfer_encoding is not None and content_length is not None:
+            raise ValueError("Transfer-Encoding and Content-Length cannot both be set")
+
+        if transfer_encoding is not None:
+            codings = [coding.strip().lower() for coding in transfer_encoding.split(",")]
+            if codings != ["chunked"]:
+                raise ValueError(f"Unsupported Transfer-Encoding: {transfer_encoding}")
+
+            body = bytearray()
+            while True:
+                size_line = self.rfile.readline()
+                if not size_line:
+                    raise ValueError("Unexpected EOF while reading chunk size")
+
+                size_text = size_line.split(b";", 1)[0].strip()
+                try:
+                    chunk_size = int(size_text, 16)
+                except ValueError as exc:
+                    raise ValueError("Invalid chunk size") from exc
+
+                if chunk_size < 0:
+                    raise ValueError("Invalid negative chunk size")
+
+                if chunk_size == 0:
+                    while True:
+                        trailer = self.rfile.readline()
+                        if trailer in (b"\r\n", b"\n"):
+                            return bytes(body)
+                        if not trailer:
+                            raise ValueError("Unexpected EOF while reading chunk trailers")
+
+                chunk = self.rfile.read(chunk_size)
+                if len(chunk) != chunk_size:
+                    raise ValueError("Unexpected EOF while reading chunk data")
+                if self.rfile.read(2) != b"\r\n":
+                    raise ValueError("Invalid chunk terminator")
+                body.extend(chunk)
+
+        if content_length is None:
+            return b""
+
+        try:
+            length = int(content_length)
+        except ValueError as exc:
+            raise ValueError("Invalid Content-Length") from exc
+
+        if length < 0:
+            raise ValueError("Invalid negative Content-Length")
+
+        body = self.rfile.read(length)
+        if len(body) != length:
+            raise ValueError("Unexpected EOF while reading request body")
+        return body
+
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
-        content_length = int(self.headers.get("Content-Length", "0"))
-        raw_body = self.rfile.read(content_length) if content_length else b""
+        # content_length = int(self.headers.get("Content-Length", "0"))
+        # raw_body = self.rfile.read(content_length) if content_length else b""
+        
+        # DEBUG: read and validate chunks
+        try:
+            raw_body = self._read_request_body()
+        except ValueError as exc:
+            self.close_connection = True
+            self.send_error(HTTPStatus.BAD_REQUEST, str(exc))
+            return
+        
         # Store raw body so the proxy handler can access it without re-reading
         self._raw_body = raw_body
         parsed_body = self._decode_body(raw_body)
